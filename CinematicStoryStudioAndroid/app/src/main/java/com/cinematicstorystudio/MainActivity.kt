@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     private val director = """
 You are an expert cinematic YouTube story director, screenwriter, storyboard artist, cinematographer, sound designer and production planner. Work interactively and ask only one essential question at a time. If the user says you decide, make creative decisions.
 Build a compelling original story with hook, escalating conflict, emotional payoff and memorable ending.
-Provide: logline, genre, audience, duration, aspect ratio, visual direction; narration with scene labels and timestamps paced 130-155 words/minute; character bible with stable IDs, appearance, clothing, personality, voice and continuity; scene breakdown typically 3-8 seconds including narration, standalone image prompt, composition, lens/angle, movement, lighting, mood, sound, music and transitions; editing timeline, subtitles; YouTube titles, thumbnail, description, tags and hashtags. Keep image prompts self-contained and consistent. Do not claim to create actual media.
+Provide: logline, genre, audience, duration, aspect ratio, visual direction; narration paced 130-155 words/minute; character bible with stable IDs, appearance, clothing, personality, voice and continuity; scene breakdown typically 3-8 seconds including narration, standalone image prompt, composition, lens/angle, movement, lighting, mood, sound, music and transitions; editing timeline, subtitles; YouTube titles, thumbnail, description, tags and hashtags. Keep image prompts self-contained and consistent. Do not claim to create actual media.
 """.trimIndent()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,15 +52,20 @@ Provide: logline, genre, audience, duration, aspect ratio, visual direction; nar
         projectName=edit("Project name"); page.addView(projectName)
         page.addView(action("Save project on this device"){save();status("Project saved locally.")})
         page.addView(action("Export / share project"){save();share(projectText(),"Export project")})
+        page.addView(action("Story idea starter templates"){showTemplates()})
         page.addView(action("Start a new project"){idea.setText("");response.setText("");narration.setText("");projectName.setText("New Story");save();status("New workspace ready.")})
 
         card(page,"01  STORY DEVELOPMENT")
         idea=edit("Describe your idea, theme, characters or story...");idea.minLines=4;page.addView(idea)
-        page.addView(action("Create complete AI director prompt"){save();copy(buildPrompt("full"));status("Full production prompt copied. Open an AI assistant to generate your story.")})
+        page.addView(action("Create complete AI director prompt"){save();copy(buildPrompt("full"));status("Full production prompt copied. Open an AI assistant.")})
         page.addView(action("Develop story & screenplay prompt"){save();copy(buildPrompt("script"));status("Screenplay prompt copied.")})
         page.addView(action("Create character bible prompt"){save();copy(buildPrompt("characters"));status("Character bible prompt copied.")})
-        page.addView(action("Build storyboard & scene prompts"){save();copy(buildPrompt("storyboard"));status("Storyboard prompt copied.")})
+        page.addView(action("Build storyboard & image prompts"){save();copy(buildPrompt("storyboard"));status("Storyboard prompt copied.")})
+        page.addView(action("Generate image prompts only"){save();copy(buildPrompt("images"));status("Image prompt pack copied.")})
+        page.addView(action("Generate AI video prompts"){save();copy(buildPrompt("video"));status("Video prompt pack copied.")})
+        page.addView(action("Create sound & music plan"){save();copy(buildPrompt("audio"));status("Sound plan prompt copied.")})
         page.addView(action("Create editing timeline prompt"){save();copy(buildPrompt("timeline"));status("Editing timeline prompt copied.")})
+        page.addView(action("Create YouTube publishing pack"){save();copy(buildPrompt("youtube"));status("Publishing pack prompt copied.")})
 
         card(page,"AI ASSISTANTS")
         val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
@@ -73,6 +78,7 @@ Provide: logline, genre, audience, duration, aspect ratio, visual direction; nar
         response=edit("Paste or write your script, scenes, image prompts and production notes");response.minLines=8;page.addView(response)
         page.addView(action("Save production package"){save();status("Production package saved.")})
         page.addView(action("Copy production package"){copy(response.text.toString());status("Package copied.")})
+        page.addView(action("Send package to another app"){share(response.text.toString(),"Share production package")})
 
         card(page,"03  NARRATION & AUDIO")
         page.addView(label("Prepare narration for voice synthesis. Copy it into ElevenLabs to generate audio.",13,false,Color.LTGRAY))
@@ -95,12 +101,33 @@ Provide: logline, genre, audience, duration, aspect ratio, visual direction; nar
         page.addView(label("Privacy: text is stored on this device. External AI, voice and cloud services open separately and require their own sign-in and permissions. This app does not have Gmail access or Google OAuth configured.",12,false,Color.GRAY))
     }
 
+    private fun showTemplates(){
+        val choices=arrayOf("Historical / documentary","Bible / faith story","Fantasy / adventure","Horror / suspense","Short emotional story","Science fiction","Educational explainer","Custom / blank")
+        AlertDialog.Builder(this).setTitle("Choose a story starter").setItems(choices){_,which->
+            val starters=arrayOf(
+                "Create a cinematic historical documentary. Establish historical context, compelling narrative, grounded details, visual continuity and a thoughtful ending.",
+                "Create a cinematic Bible or faith-based story. Respect the biblical narrative, use reverent visual storytelling, emotionally compelling narration and a clear spiritual takeaway.",
+                "Create a cinematic fantasy adventure with a distinctive world, protagonist, stakes, escalating challenges, visual wonder and satisfying resolution.",
+                "Create a suspenseful cinematic horror story with atmosphere, mystery, restrained scares, tension and an original twist. Avoid gratuitous violence.",
+                "Create a short emotional story about human connection, a difficult choice, meaningful character development and an earned emotional ending.",
+                "Create a visually engaging science-fiction story with a coherent speculative premise, human stakes and cinematic world-building.",
+                "Create a clear, engaging educational explainer using simple language, memorable examples, visual metaphors and scene-based structure.",
+                ""
+            )
+            if(starters[which].isNotEmpty()){idea.setText(starters[which]);status("Starter added. Customize the idea and generate a prompt.")}else{idea.setText("");status("Blank story workspace ready.")}
+        }.setNegativeButton("Cancel",null).show()
+    }
+
     private fun buildPrompt(mode:String):String {
         val task=when(mode){
             "script"->"Develop the premise into an engaging screenplay and narration. Include scene labels, pacing, dialogue, emotional arc and narration timing."
             "characters"->"Create a detailed character bible with stable character IDs, age-appropriate appearance, wardrobe, personality, voice, and continuity notes. Provide reusable image-generation descriptions."
             "storyboard"->"Create a scene-by-scene cinematic storyboard. For every scene include duration, narration, a self-contained image prompt, composition, camera angle, lens feel, movement, lighting, mood, sound, music and transition. Maintain character continuity."
+            "images"->"Generate a sequential image-generation prompt pack for the entire story. Number every image, describe setting, subject, action, composition, camera, lighting, style and mood. Each prompt must stand alone and repeat character continuity details. Avoid text embedded in images. Include negative prompts and aspect ratio recommendations."
+            "video"->"Create individual AI video-generation prompts for each shot. Specify shot duration, subject motion, camera movement, environment motion, framing, lighting, mood, visual continuity, transition and negative constraints. Avoid complex multi-action shots. Include prompts suitable for common AI video generators."
+            "audio"->"Design the audio production: narration delivery, sound effects per scene, ambience, music mood, musical transitions, silence and mix notes. Provide practical search terms for royalty-free sounds and music; do not assert that any audio has been licensed."
             "timeline"->"Create a detailed post-production timeline with scene timestamps, narration, subtitles, visual instructions, audio, effects, transitions and pacing."
+            "youtube"->"Prepare a publishing pack: 10 title ideas, 3 thumbnail concepts with image prompts, video description, chapters based on estimated timeline, tags, hashtags, audience positioning and a pinned-comment suggestion. Do not promise performance."
             else->"Create a complete production-ready illustrated YouTube story package: logline, genre, audience, duration, aspect ratio, visual style, full narration, character bible, storyboard scene prompts, camera directions, lighting, sound design, music, editing timeline, subtitles, YouTube title choices, thumbnail prompt, description, tags and hashtags."
         }
         return "$director\n\nTASK: $task\n\nPROJECT: ${projectName.text}\nSTORY IDEA:\n${idea.text.toString().trim()}\n\nExisting notes/package:\n${response.text.toString().trim()}\n\nStart working directly. Ask one concise question only if essential information is missing."
