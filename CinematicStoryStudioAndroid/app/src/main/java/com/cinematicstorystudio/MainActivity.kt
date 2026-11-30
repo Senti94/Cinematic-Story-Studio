@@ -22,7 +22,7 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(27,35,50)
     private val blue = Color.rgb(75,130,220)
     private val imagePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if(uris.isNotEmpty()){ images.clear(); images.addAll(uris); status("\${uris.size} image(s) imported."); showScenes() }
+        if(uris.isNotEmpty()){ images.clear(); images.addAll(uris); status("${uris.size} image(s) imported."); showScenes() }
     }
     private val audioPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null){audio=uri;status("Audio attached.")}
@@ -51,7 +51,7 @@ class MainActivity : Activity() {
         card(page,"2  COLLECT MEDIA")
         page.addView(action("Import scene images (multiple)"){imagePicker.launch("image/*")})
         page.addView(action("Import narration / music audio"){audioPicker.launch("audio/*")})
-        page.addView(label("Images: \${images.size}   •   Audio: \${if(audio==null)"not attached" else "attached"}",13,false,Color.LTGRAY))
+        page.addView(label("Images: ${images.size}   •   Audio: ${if(audio==null)"not attached" else "attached"}",13,false,Color.LTGRAY))
         page.addView(action("Clear imported images"){images.clear();showScenes();status("Images cleared.")})
         card(page,"3  AUTO STORYBOARD & TIMING")
         scenesBox=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};page.addView(scenesBox)
@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         val raw=story.text.toString().trim();if(raw.isEmpty())return emptyList()
         val lines=raw.lines();val starts=mutableListOf<Int>()
         lines.forEachIndexed{idx,line->if(line.trim().matches(Regex("(?i)^(scene\\s*\\d+.*|chapter\\s*\\d+.*|shot\\s*\\d+.*|\\d+[.)]\\s+.*)$")))starts.add(idx)}
-        if(starts.isEmpty())return raw.split(Regex("\\n\\s*\\n")).filter{it.trim().isNotEmpty()}.mapIndexed{i,s->makeScene("Scene \${i+1}",s)}
+        if(starts.isEmpty())return raw.split(Regex("\\n\\s*\\n")).filter{it.trim().isNotEmpty()}.mapIndexed{i,s->makeScene("Scene ${i+1}",s)}
         val chunks=mutableListOf<Pair<String,String>>()
         if(starts.first()>0){val pre=lines.take(starts.first()).joinToString("\\n").trim();if(pre.isNotBlank())chunks.add("Opening" to pre)}
         starts.forEachIndexed{i,at->val end=if(i+1<starts.size)starts[i+1] else lines.size;chunks.add(lines[at].trim() to lines.subList(at,end).joinToString("\\n").trim())}
@@ -81,11 +81,11 @@ class MainActivity : Activity() {
         scenesBox.removeAllViews();val list=scenes();if(list.isEmpty()){scenesBox.addView(label("Paste or import story text to detect scenes.",13,false,Color.GRAY));return}
         var total=0
         list.forEachIndexed{i,s->total+=s.seconds;val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(10),dp(12),dp(10));setBackgroundColor(panel)}
-            box.addView(label("\${s.name} • \${s.seconds}s",16,true,Color.WHITE));box.addView(label(s.text.take(420)+(if(s.text.length>420)"…" else ""),13,false,Color.LTGRAY))
-            box.addView(label(if(i<images.size)"Image asset #\${i+1} matched by order" else "Image: not assigned",12,false,blue));scenesBox.addView(box);scenesBox.addView(space(8))}
-        scenesBox.addView(label("Detected \${list.size} scenes • Estimated total \${total/60}m \${total%60}s • Images: \${images.size}",14,true,Color.rgb(120,220,170)))
+            box.addView(label("${s.name} • ${s.seconds}s",16,true,Color.WHITE));box.addView(label(s.text.take(420)+(if(s.text.length>420)"…" else ""),13,false,Color.LTGRAY))
+            box.addView(label(if(i<images.size)"Image asset #${i+1} matched by order" else "Image: not assigned",12,false,blue));scenesBox.addView(box);scenesBox.addView(space(8))}
+        scenesBox.addView(label("Detected ${list.size} scenes • Estimated total ${total/60}m ${total%60}s • Images: ${images.size}",14,true,Color.rgb(120,220,170)))
     }
-    private fun buildExport():String{val ss=scenes();var t=0;return buildString{append("CINEMATIC STORY STUDIO\\nPROJECT: \${title.text}\\n\\n");ss.forEachIndexed{i,s->append("SCENE \${i+1}: \${s.name}\\nTIME: \${fmt(t)} - \${fmt(t+s.seconds)} (\${s.seconds}s)\\n");append(s.text+"\\n\\n");t+=s.seconds};append("TOTAL: \${fmt(t)}\\nIMAGES: \${images.size}\\nAUDIO ATTACHED: \${audio!=null}\\n")}}
+    private fun buildExport():String{val ss=scenes();var t=0;return buildString{append("CINEMATIC STORY STUDIO\\nPROJECT: ${title.text}\\n\\n");ss.forEachIndexed{i,s->append("SCENE ${i+1}: ${s.name}\\nTIME: ${fmt(t)} - ${fmt(t+s.seconds)} (${s.seconds}s)\\n");append(s.text+"\\n\\n");t+=s.seconds};append("TOTAL: ${fmt(t)}\\nIMAGES: ${images.size}\\nAUDIO ATTACHED: ${audio!=null}\\n")}}
     private fun fmt(sec:Int)="%02d:%02d".format(sec/60,sec%60)
     private fun save(){prefs.edit().putString("story",story.text.toString()).putString("title",title.text.toString()).apply()}
     private fun handoffMedia(){if(images.isEmpty()&&audio==null){status("Import images or audio first.");return};val list=ArrayList<Uri>();list.addAll(images);audio?.let{list.add(it)};val i=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="*/*";putParcelableArrayListExtra(Intent.EXTRA_STREAM,list);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};try{startActivity(Intent.createChooser(i,"Continue editing media"))}catch(_:Exception){status("No compatible app found.")}}
