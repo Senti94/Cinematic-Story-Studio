@@ -202,8 +202,8 @@ class MainActivity : Activity() {
         try{startActivity(Intent.createChooser(i,"Continue editing media"))}catch(_:Exception){status("No compatible app found.")}
     }
     private fun pickText(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="text/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_TEXT)}
-    private fun pickProject(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="*/*";addCategory(Intent.CATEGORY_OPENABLE};startActivityForResult(i,REQUEST_PROJECT)}
-    private fun pickAudio(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="audio/*";addCategory(Intent.CATEGORY_OPENABLE};startActivityForResult(i,REQUEST_AUDIO)}
+    private fun pickProject(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="*/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_PROJECT)}
+    private fun pickAudio(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="audio/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_AUDIO)}
     private fun pickImages(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE);putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)};startActivityForResult(i,REQUEST_IMAGES)}
     private fun createProjectFile(){val i=Intent(Intent.ACTION_CREATE_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="application/json";putExtra(Intent.EXTRA_TITLE,(title.text.toString().ifBlank{"Story"}).replace(Regex("[^A-Za-z0-9_-]"),"_")+".cstory.json")};startActivityForResult(i,REQUEST_EXPORT_PROJECT)}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
