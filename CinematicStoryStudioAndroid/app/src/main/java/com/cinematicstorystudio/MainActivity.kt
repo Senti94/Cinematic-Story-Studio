@@ -8,12 +8,11 @@ import android.graphics.Color
 import android.view.View
 import android.widget.*
 import android.text.InputType
-import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : Activity() {
     private lateinit var story: EditText
     private lateinit var title: EditText
-    private lateinit var status: TextView
+    private lateinit var statusLabel: TextView
     private lateinit var scenesBox: LinearLayout
     private val images = mutableListOf<Uri>()
     private var audio: Uri? = null
@@ -21,20 +20,14 @@ class MainActivity : Activity() {
     private val bg = Color.rgb(12,16,25)
     private val panel = Color.rgb(27,35,50)
     private val blue = Color.rgb(75,130,220)
-    private val imagePicker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if(uris.isNotEmpty()){ images.clear(); images.addAll(uris); status("${uris.size} image(s) imported."); showScenes() }
-    }
-    private val audioPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri!=null){audio=uri;status("Audio attached.")}
-    }
-    private val textPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { readText(it)?.let { text -> story.setText(text); showScenes();status("Story imported from file.") } }
-    }
+    private val REQUEST_IMAGES=101
+    private val REQUEST_AUDIO=102
+    private val REQUEST_TEXT=103
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor=bg;window.navigationBarColor=bg
         buildUi();handleIntent(intent)
-        story.setText(prefs.getString("story",""));title.setText(prefs.getString("title",""))
+        story.setText(prefs.getString("story",""));title.setText(prefs.getString("title",""));images.addAll(prefs.getStringSet("images",emptySet())!!.mapNotNull{Uri.parse(it)});audio=prefs.getString("audio",null)?.let{Uri.parse(it)}
         if(story.text.isNotBlank())showScenes()
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent)}
@@ -46,11 +39,11 @@ class MainActivity : Activity() {
         title=edit("Project title");page.addView(title)
         card(page,"1  IMPORT YOUR STORY")
         story=edit("Paste your complete ChatGPT/Gemini conversation, screenplay or story. Include scene headings if possible.");story.minLines=10;page.addView(story)
-        page.addView(action("Import story text file"){textPicker.launch("text/*")})
+        page.addView(action("Import story text file"){pickText()})
         page.addView(action("Analyze story & build timeline"){save();showScenes()})
         card(page,"2  COLLECT MEDIA")
-        page.addView(action("Import scene images (multiple)"){imagePicker.launch("image/*")})
-        page.addView(action("Import narration / music audio"){audioPicker.launch("audio/*")})
+        page.addView(action("Import scene images (multiple)"){pickImages()})
+        page.addView(action("Import narration / music audio"){pickAudio()})
         page.addView(label("Images: ${images.size}   •   Audio: ${if(audio==null)"not attached" else "attached"}",13,false,Color.LTGRAY))
         page.addView(action("Clear imported images"){images.clear();showScenes();status("Images cleared.")})
         card(page,"3  AUTO STORYBOARD & TIMING")
@@ -61,7 +54,7 @@ class MainActivity : Activity() {
         page.addView(action("Export storyboard & edit plan"){share(buildExport(),"Story edit plan")})
         page.addView(action("Send images + audio to video editor"){handoffMedia()})
         page.addView(action("Open video editor"){openUrl("https://play.google.com/store/apps/details?id=com.camerasideas.instashot")})
-        status=label("Ready • No paid APIs required",13,false,Color.rgb(120,220,170));page.addView(status)
+        statusLabel=label("Ready • No paid APIs required",13,false,Color.rgb(120,220,170));page.addView(statusLabel)
         page.addView(label("Android cannot silently read private ChatGPT/Gemini chats. Import via Share, copy/paste or exported files. This version organizes assets and estimates timing; final MP4 rendering is handed to a compatible editor, not rendered inside this app yet.",12,false,Color.GRAY))
     }
     private data class Scene(val name:String,val text:String,val seconds:Int)
@@ -87,12 +80,16 @@ class MainActivity : Activity() {
     }
     private fun buildExport():String{val ss=scenes();var t=0;return buildString{append("CINEMATIC STORY STUDIO\\nPROJECT: ${title.text}\\n\\n");ss.forEachIndexed{i,s->append("SCENE ${i+1}: ${s.name}\\nTIME: ${fmt(t)} - ${fmt(t+s.seconds)} (${s.seconds}s)\\n");append(s.text+"\\n\\n");t+=s.seconds};append("TOTAL: ${fmt(t)}\\nIMAGES: ${images.size}\\nAUDIO ATTACHED: ${audio!=null}\\n")}}
     private fun fmt(sec:Int)="%02d:%02d".format(sec/60,sec%60)
-    private fun save(){prefs.edit().putString("story",story.text.toString()).putString("title",title.text.toString()).apply()}
+    private fun save(){prefs.edit().putString("story",story.text.toString()).putString("title",title.text.toString()).putStringSet("images",images.map{it.toString()}.toSet()).putString("audio",audio?.toString()).apply()}
     private fun handoffMedia(){if(images.isEmpty()&&audio==null){status("Import images or audio first.");return};val list=ArrayList<Uri>();list.addAll(images);audio?.let{list.add(it)};val i=Intent(Intent.ACTION_SEND_MULTIPLE).apply{type="*/*";putParcelableArrayListExtra(Intent.EXTRA_STREAM,list);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};try{startActivity(Intent.createChooser(i,"Continue editing media"))}catch(_:Exception){status("No compatible app found.")}}
+    private fun pickText(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="text/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_TEXT)}
+    private fun pickAudio(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="audio/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_AUDIO)}
+    private fun pickImages(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE);putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)};startActivityForResult(i,REQUEST_IMAGES)}
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK||data==null)return;val uris=mutableListOf<Uri>();data.clipData?.let{clip->for(k in 0 until clip.itemCount)uris.add(clip.getItemAt(k).uri)};data.data?.let{if(uris.isEmpty())uris.add(it)};uris.forEach{uri->try{contentResolver.takePersistableUriPermission(uri,data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))}catch(_:Exception){}};when(requestCode){REQUEST_IMAGES->{images.clear();images.addAll(uris);status("${images.size} images imported.");save();showScenes()};REQUEST_AUDIO->{audio=uris.firstOrNull();save();status("Audio attached and permission retained.")};REQUEST_TEXT->{uris.firstOrNull()?.let{readText(it)?.let{txt->story.setText(txt);save();showScenes();status("Story imported.")}}}}}
     private fun readText(uri:Uri):String?=try{contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}}catch(_:Exception){null}
     private fun share(s:String,t:String){startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,s)},t))}
     private fun openUrl(url:String){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Exception){}}
-    private fun status(s:String){if(::status.isInitialized)status.text=s}
+    private fun status(s:String){if(::statusLabel.isInitialized)statusLabel.text=s}
     private fun card(p:LinearLayout,t:String){p.addView(space(12));p.addView(label(t,16,true,blue))}
     private fun label(s:String,n:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=n.toFloat();setTextColor(c);if(b)setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);setPadding(0,dp(5),0,dp(7))}
     private fun edit(h:String)=EditText(this).apply{hint=h;textSize=15f;setTextColor(Color.WHITE);setHintTextColor(Color.GRAY);setPadding(dp(12),dp(12),dp(12),dp(12));setBackgroundColor(panel);minHeight=dp(52);inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE}
