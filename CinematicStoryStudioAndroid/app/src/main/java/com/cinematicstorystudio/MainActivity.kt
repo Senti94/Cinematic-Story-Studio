@@ -32,7 +32,24 @@ class MainActivity : Activity() {
         handleIntent(intent);if(story.text.isNotBlank())showScenes()
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent)}
-    private fun handleIntent(i:Intent?){if(i?.action==Intent.ACTION_SEND){val t=i.getStringExtra(Intent.EXTRA_TEXT);if(!t.isNullOrBlank()&&::story.isInitialized){story.setText(t);showScenes();status("Shared conversation imported.")}}}
+    private fun handleIntent(i:Intent?){
+        if(i==null||!::story.isInitialized)return
+        when(i.action){
+            Intent.ACTION_SEND -> {
+                val t=i.getStringExtra(Intent.EXTRA_TEXT)
+                if(!t.isNullOrBlank()){story.setText(t);save();showScenes();status("Shared text imported.")}
+                val u=i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                if(u!=null&&i.type?.startsWith("image/")==true){retain(u,i);images.add(u);save();showScenes();status("Shared image imported.")}
+                if(u!=null&&i.type?.startsWith("audio/")==true){retain(u,i);audio=u;save();status("Shared audio imported.")}
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val streams=i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                streams?.forEach{retain(it,i)}
+                if(i.type?.startsWith("image/")==true&&streams!=null){images.clear();images.addAll(streams);save();showScenes();status("${images.size} shared images imported.")}
+            }
+        }
+    }
+    private fun retain(uri:Uri,i:Intent){try{contentResolver.takePersistableUriPermission(uri,i.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))}catch(_:Exception){}}
     private fun buildUi(){
         val scroll=ScrollView(this);val page=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(24),dp(18),dp(30));setBackgroundColor(bg)};scroll.addView(page);setContentView(scroll)
         page.addView(label("CINEMATIC STORY STUDIO",25,true,Color.WHITE));page.addView(label("IMPORT • ASSEMBLE • AUTOMATE",13,true,blue))
@@ -46,7 +63,7 @@ class MainActivity : Activity() {
         page.addView(action("Import scene images (multiple)"){pickImages()})
         page.addView(action("Import narration / music audio"){pickAudio()})
         page.addView(label("Images: ${images.size}   •   Audio: ${if(audio==null)"not attached" else "attached"}",13,false,Color.LTGRAY))
-        page.addView(action("Clear imported images"){images.clear();showScenes();status("Images cleared.")})
+        page.addView(action("Clear imported images"){images.clear();save();showScenes();status("Images cleared.")})
         card(page,"3  AUTO STORYBOARD & TIMING")
         scenesBox=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};page.addView(scenesBox)
         page.addView(action("Recalculate scene timings"){showScenes()})
@@ -89,7 +106,7 @@ class MainActivity : Activity() {
     private fun pickText(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="text/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_TEXT)}
     private fun pickAudio(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="audio/*";addCategory(Intent.CATEGORY_OPENABLE)};startActivityForResult(i,REQUEST_AUDIO)}
     private fun pickImages(){val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE);putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)};startActivityForResult(i,REQUEST_IMAGES)}
-    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK||data==null)return;val uris=mutableListOf<Uri>();data.clipData?.let{clip->for(k in 0 until clip.itemCount)uris.add(clip.getItemAt(k).uri)};data.data?.let{if(uris.isEmpty())uris.add(it)};uris.forEach{uri->try{contentResolver.takePersistableUriPermission(uri,data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))}catch(_:Exception){}};when(requestCode){REQUEST_IMAGES->{images.clear();images.addAll(uris);status("${images.size} images imported.");save();showScenes()};REQUEST_AUDIO->{audio=uris.firstOrNull();save();status("Audio attached and permission retained.")};REQUEST_TEXT->{uris.firstOrNull()?.let{readText(it)?.let{txt->story.setText(txt);save();showScenes();status("Story imported.")}}}}}
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK||data==null)return;val uris=mutableListOf<Uri>();data.clipData?.let{clip->for(k in 0 until clip.itemCount)uris.add(clip.getItemAt(k).uri)};data.data?.let{if(uris.isEmpty())uris.add(it)};uris.forEach{uri->retain(uri,data)};when(requestCode){REQUEST_IMAGES->{images.clear();images.addAll(uris);status("${images.size} images imported.");save();showScenes()};REQUEST_AUDIO->{audio=uris.firstOrNull();save();status("Audio attached and permission retained.")};REQUEST_TEXT->{uris.firstOrNull()?.let{readText(it)?.let{txt->story.setText(txt);save();showScenes();status("Story imported.")}}}}}
     private fun readText(uri:Uri):String?=try{contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}}catch(_:Exception){null}
     private fun share(s:String,t:String){startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,s)},t))}
     private fun openUrl(url:String){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(_:Exception){}}
