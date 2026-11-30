@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.view.View
 import android.widget.*
 import android.text.InputType
+import android.media.MediaMetadataRetriever
 
 class MainActivity : Activity() {
     private lateinit var story: EditText
@@ -66,7 +67,10 @@ class MainActivity : Activity() {
         val chunks=mutableListOf<Pair<String,String>>()
         if(starts.first()>0){val pre=lines.take(starts.first()).joinToString("\\n").trim();if(pre.isNotBlank())chunks.add("Opening" to pre)}
         starts.forEachIndexed{i,at->val end=if(i+1<starts.size)starts[i+1] else lines.size;chunks.add(lines[at].trim() to lines.subList(at,end).joinToString("\\n").trim())}
-        return chunks.map{makeScene(it.first,it.second)}
+        val base=chunks.map{makeScene(it.first,it.second)}
+        val audioSeconds=audio?.let{uri->try{val r=MediaMetadataRetriever();r.setDataSource(this,uri);val ms=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L;r.release();(ms/1000).toInt()}catch(_:Exception){0}}
+        if(audioSeconds!=null&&audioSeconds>0&&base.isNotEmpty()){val weights=base.map{it.seconds.coerceAtLeast(1)};val sum=weights.sum();return base.mapIndexed{i,s->s.copy(seconds=if(i==base.lastIndex)audioSeconds-weights.dropLast(1).map{(it*audioSeconds)/sum}.sum() else (weights[i]*audioSeconds)/sum).let{it.copy(seconds=it.seconds.coerceAtLeast(1))}}}
+        return base
     }
     private fun makeScene(name:String,text:String):Scene{val words=text.split(Regex("\\s+")).size;return Scene(name,text,(words/2.35).toInt().coerceIn(4,90))}
     private fun showScenes(){
