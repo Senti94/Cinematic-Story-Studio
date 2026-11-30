@@ -27,9 +27,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor=bg;window.navigationBarColor=bg
-        buildUi();handleIntent(intent)
-        story.setText(prefs.getString("story",""));title.setText(prefs.getString("title",""));images.addAll(prefs.getStringSet("images",emptySet())!!.mapNotNull{Uri.parse(it)});audio=prefs.getString("audio",null)?.let{Uri.parse(it)}
-        if(story.text.isNotBlank())showScenes()
+        buildUi()
+        story.setText(prefs.getString("story",""));title.setText(prefs.getString("title",""));images.addAll(prefs.getStringSet("images",emptySet())!!.map{Uri.parse(it)});audio=prefs.getString("audio",null)?.let{Uri.parse(it)}
+        handleIntent(intent);if(story.text.isNotBlank())showScenes()
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleIntent(intent)}
     private fun handleIntent(i:Intent?){if(i?.action==Intent.ACTION_SEND){val t=i.getStringExtra(Intent.EXTRA_TEXT);if(!t.isNullOrBlank()&&::story.isInitialized){story.setText(t);showScenes();status("Shared conversation imported.")}}}
