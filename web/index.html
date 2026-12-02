@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131d"><meta name="description" content="Turn stories into cinematic scene-based videos.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css">
+<title>StorySpark — Story to Video Studio</title>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#"><span class="brandmark">✦</span> StorySpark</a><span class="tag">STORY TO VIDEO STUDIO</span><button id="installBtn" class="ghost" hidden>Install app</button></header>
+<main class="shell">
+<section class="hero"><div><p class="eyebrow">YOUR STORY. YOUR CINEMA.</p><h1>Make a story<br><em>worth watching.</em></h1><p class="sub">Organise scenes, add your visuals and narration, then export a video — right in your browser.</p></div><div class="hero-art"><div class="film">▶<small>YOUR NEXT STORY</small></div></div></section>
+<div class="workspace">
+<section class="panel story-panel"><div class="panel-head"><div><span class="step">01</span><h2>Your story</h2></div><span class="hint">Start with a script</span></div>
+<label for="projectTitle">Project title</label><input id="projectTitle" value="My first story" maxlength="80">
+<label for="storyInput">Paste your story or screenplay</label><textarea id="storyInput" rows="10" placeholder="Paste your story here. Separate scenes with a blank line, or use headings such as SCENE 1."></textarea>
+<div class="actions"><button id="splitBtn" class="primary">✦ Create scenes</button><button id="sampleBtn" class="secondary">Load sample</button></div>
+<p class="micro">Tip: Each paragraph becomes a scene. You can edit scene text and timing below.</p>
+</section>
+<section class="panel"><div class="panel-head"><div><span class="step">02</span><h2>Build your scenes</h2></div><span id="sceneCount" class="hint">0 scenes</span></div><div id="sceneList" class="scene-list"><div class="empty">Your scenes will appear here after you add a story.</div></div>
+<div class="actions"><label class="file-button">＋ Add images<input id="imageFiles" type="file" accept="image/*" multiple></label><label class="file-button">♫ Add narration<input id="audioFile" type="file" accept="audio/*"></label></div><p id="assetStatus" class="micro">Images are matched to scenes in selection order. Your files stay in this browser.</p>
+</section>
+<section class="panel export-panel"><div class="panel-head"><div><span class="step">03</span><h2>Preview & export</h2></div><span class="hint">16:9 video</span></div><canvas id="preview" width="1280" height="720"></canvas><div class="preview-meta"><span id="previewLabel">Scene preview</span><span id="durationLabel">00:00</span></div>
+<div class="actions"><button id="previewBtn" class="secondary">▶ Preview</button><button id="exportBtn" class="primary">Export video</button></div><div id="progressWrap" hidden><div class="progress"><span id="progressBar"></span></div><p id="progressText" class="micro">Preparing video…</p></div><p class="micro">Exports WebM in supported browsers. Keep this tab open while rendering. MP4 export and cloud rendering are planned.</p><a id="downloadLink" class="download" hidden>Download your video ↓</a></section>
+</div>
+<footer><span>StorySpark · Early access</span><span>Your projects stay on your device. No account required.</span></footer>
+</main><script src="./app.js"></script>
+</body></html>
